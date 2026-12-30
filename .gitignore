@@ -1,0 +1,39 @@
+# SDK paths, IDE state and build output
+local.properties
+.gradle/
+.kotlin/
+.idea/
+*.iml
+build/
+.cxx/
+.externalNativeBuild/
+__pycache__/
+.DS_Store
+*.log
+*.apk
+*.aab
+*.apks
+*.idsig
+
+# Local signing and credentials
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+key.properties
+keystore.properties
+signing.properties
+.env
+.env.*
+
+# Runtime inputs and local experiments, not part of the source release
+*.so
+*.deb
+*.tar.xz
+/POC/app/src/main/jniLibs/
+/POC/app/src/main/assets/rootfs*
+/POC/.oobe_test_tmp/
+/poc-rootfs/
+/.backup/
+/objects*/

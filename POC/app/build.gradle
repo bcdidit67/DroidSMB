@@ -1,0 +1,133 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+// Opt in only for local Compose tests. Ordinary offline builds need no Android test runtime.
+def uiTests = providers.gradleProperty('uiTests').isPresent()
+
+android {
+    namespace 'com.droid.smb'
+    compileSdk 37
+
+    defaultConfig {
+        applicationId "com.droid.smb"
+        // miuix-blur 清单写死 minSdk 33，但该库在低版本上不会被调用
+        // （运行时由 isRenderEffectSupported() 判定后自动降级），
+        // 因此用 tools:overrideLibrary 覆盖，把 minSdk 降到 26。
+        minSdk 26
+        targetSdk 36
+        versionCode 27
+        versionName "0.1a"
+        manifestPlaceholders = [appLabel: 'DroidSMB']
+        // AndroidX ships other ABIs too, but PRoot and the guest are ARM64 only.
+        ndk { abiFilters 'arm64-v8a' }
+    }
+
+    buildTypes {
+        debug {
+            // POC 用 debug 便于直接安装
+            minifyEnabled false
+            // 迁移后没有原调试签名时，允许在不卸载旧包的情况下验证。
+            if (providers.gradleProperty('parallelDebug').isPresent()) {
+                applicationIdSuffix '.preview'
+                manifestPlaceholders = [appLabel: 'DroidSMB 测试版']
+            }
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+    buildFeatures {
+        compose true
+    }
+    if (uiTests) {
+        sourceSets.test.java.srcDir 'src/uiTest/java'
+        testOptions.unitTests.includeAndroidResources = true
+    }
+    packaging {
+        jniLibs {
+            // 让 Android 解压 jniLibs 中的 proot 到 nativeLibraryDir（AGP9 用此替代 manifest 的 extractNativeLibs）
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += ['/META-INF/{AL2.0,LGPL2.1}']
+        }
+    }
+}
+
+// A checkout intentionally contains no PRoot binaries. Don't silently build an
+// APK with a broken terminal, or package libraries left from another version.
+def nativeRoot = file('src/main/jniLibs')
+def nativeChecksums = rootProject.file('native.sha256')
+def verifyNativeRuntime = tasks.register('verifyNativeRuntime') {
+    group = 'verification'
+    description = 'Check the ARM64 runtime prepared by prepare_native.py.'
+    doLast {
+        def expected = nativeChecksums.readLines('UTF-8').collectEntries { line ->
+            def (digest, name) = line.split(/\s+/)
+            [("arm64-v8a/${name}".toString()): digest]
+        }
+        def actual = [:]
+        if (nativeRoot.isDirectory()) {
+            nativeRoot.eachFileRecurse(groovy.io.FileType.FILES) { lib ->
+                if (lib.name.endsWith('.so')) {
+                    def relative = nativeRoot.toPath().relativize(lib.toPath()).toString().replace('\\', '/')
+                    actual[relative] = java.security.MessageDigest.getInstance('SHA-256').digest(lib.bytes).encodeHex().toString()
+                }
+            }
+        }
+        if (expected.size() != 4 || actual != expected) {
+            throw new GradleException('Missing or unexpected native libraries. From POC, run: python3 prepare_native.py (see README.md).')
+        }
+    }
+}
+tasks.configureEach {
+    if (name.startsWith('merge') && name.endsWith('JniLibFolders')) {
+        dependsOn(verifyNativeRuntime)
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    if (uiTests) {
+        testImplementation 'org.robolectric:robolectric:4.16.1'
+        testImplementation 'androidx.compose.ui:ui-test-junit4:1.12.0'
+        debugImplementation 'androidx.compose.ui:ui-test-manifest:1.12.0'
+    }
+
+    // ---- Miuix（KernelSU 同款 UI 框架，0.9.4）----
+    implementation 'top.yukonga.miuix.kmp:miuix-ui-android:0.9.4'
+    implementation 'top.yukonga.miuix.kmp:miuix-preference-android:0.9.4'
+    implementation 'top.yukonga.miuix.kmp:miuix-blur-android:0.9.4'
+
+    // ---- AndroidX 基础 ----
+    implementation 'androidx.core:core-ktx:1.12.0'
+    // Miuix 0.9.4 overlays use NavigationBackHandler; ComponentActivity must provide its dispatcher.
+    implementation 'androidx.activity:activity-compose:1.12.4'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.7.0'
+
+    // ---- Compose + Material 3 ----
+    implementation platform('androidx.compose:compose-bom:2024.02.00')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended'
+
+    // ---- 协程 ----
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
+
+    // ---- tar.xz 解压 ----
+    implementation 'org.apache.commons:commons-compress:1.26.1'
+    implementation 'org.tukaani:xz:1.9'
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="150" android:viewportHeight="150">
+    <!-- Center the 100-unit design in the adaptive icon's 72dp visible area. -->
+    <group android:translateX="25" android:translateY="25">
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M16,33Q16,22 27,22H37Q42,22 45.5,25.5L50,30Q52,32 55.5,32H73Q84,32 84,43V67Q84,78 73,78H27Q16,78 16,67Z" />
+        <path android:strokeColor="@color/launcher_background" android:strokeWidth="6.1"
+            android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M33.5,47.8H66.5L59.3,40.6M66.5,62.2H33.5L40.7,69.4" />
+    </group>
+</vector>

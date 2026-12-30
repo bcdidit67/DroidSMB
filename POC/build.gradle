@@ -1,0 +1,6 @@
+// POC 顶层构建文件：只为子模块声明插件版本，不在此配置依赖。
+plugins {
+    id 'com.android.application' version '9.3.2' apply false
+    id 'org.jetbrains.kotlin.android' version '2.3.21' apply false
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.3.21' apply false
+}
